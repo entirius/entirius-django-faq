@@ -9,7 +9,7 @@ class FaqChannelResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(description="Channel PK", examples=[1])
-    idx: str = Field(description="Channel identifier", examples=["default-europe"])
+    idx: str = Field(description="Channel identifier", examples=["example-store"])
     name: str = Field(description="Display name", examples=["Default Europe"])
     language_codes: list[str] = Field(
         default_factory=list, description="Available language ISO2 codes", examples=[["en", "pl"]]
