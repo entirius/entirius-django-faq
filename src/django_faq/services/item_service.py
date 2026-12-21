@@ -208,6 +208,7 @@ def serialize_item(item) -> dict:
             question=t.question,
             answer=t.answer,
             short_answer=t.short_answer,
+            content_updated_at=t.content_updated_at,
         ).model_dump()
         for t in item.translations.all()
     ]
@@ -228,6 +229,7 @@ def serialize_item(item) -> dict:
         position=item.position,
         position_in_group=item.position_in_group,
         is_active=item.is_active,
+        content_updated_at=item.content_updated_at,
         translations=translations,
         associations=associations,
     ).model_dump()
@@ -243,6 +245,7 @@ def resolve_translation(item: FaqItem, channel: FaqChannel | None = None, langua
         "question": item.question,
         "answer": item.answer,
         "short_answer": item.short_answer,
+        "content_updated_at": item.content_updated_at,
     }
     if not language_iso2:
         return base
@@ -261,12 +264,21 @@ def resolve_translation(item: FaqItem, channel: FaqChannel | None = None, langua
 
 
 def _t9n_to_dict(t9n: FaqItemT9N, base: dict) -> dict:
-    """Merge T9N fields with base, falling back to base for empty values."""
+    """Merge T9N fields with base, falling back to base for empty values.
+
+    ``content_updated_at`` is the date of the text actually returned: the translation's, or the later of the
+    translation's and the base item's when an empty translated field falls back to the base text.
+    """
+    uses_base_text = not (t9n.question and t9n.answer and t9n.short_answer)
+    content_updated_at = t9n.content_updated_at
+    if uses_base_text:
+        content_updated_at = max(content_updated_at, base["content_updated_at"])
     return {
         "url_key": t9n.url_key or base["url_key"],
         "question": t9n.question or base["question"],
         "answer": t9n.answer or base["answer"],
         "short_answer": t9n.short_answer or base["short_answer"],
+        "content_updated_at": content_updated_at,
     }
 
 

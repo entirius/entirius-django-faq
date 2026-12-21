@@ -75,6 +75,7 @@ def _build_public_item(
         question=resolved["question"],
         answer=resolved["answer"],
         short_answer=resolved["short_answer"],
+        content_updated_at=resolved["content_updated_at"],
         image_url=image_url,
         group_idx=item.group.idx if item.group else None,
         group_name=group_name,

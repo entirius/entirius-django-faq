@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `content_updated_at` on `FaqItem` and `FaqItemT9N`: when the question, answer or short answer last changed.
+  It moves only when the text differs from the stored one, so a reorder, an activation or a rewrite of the same
+  text keeps it. Migration `0003` fills existing rows from `modified_at`.
+- The public item response returns `content_updated_at` for the text it resolved (translation, base, or the later
+  of both when a translation falls back); the admin item and translation responses return it too.
+
 ## 2.1.2 — 2026-11-29
 
 ### Changed

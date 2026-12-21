@@ -71,6 +71,7 @@ Single Q&A pair. The core entity. Group membership is optional — ungrouped ite
 | `position` | PositiveIntegerField | Global ordering |
 | `position_in_group` | PositiveIntegerField | Ordering within `group` |
 | `is_active` | BooleanField | Soft-disable; inactive items excluded from public API |
+| `content_updated_at` | DateTimeField | When `question`, `answer` or `short_answer` last changed; see [Content date](#content-date) |
 
 Indexes: `(group, position_in_group)`, `(is_active)`.
 
@@ -87,6 +88,7 @@ Translation row for an item. Covers all user-visible text fields.
 | `question` | CharField(512) | |
 | `answer` | TextField | |
 | `short_answer` | CharField(512, blank) | |
+| `content_updated_at` | DateTimeField | When this translation's text last changed |
 
 Constraint: `UniqueConstraint(item, language)`
 
@@ -125,4 +127,21 @@ The public API resolves translations before returning a response. The fallback c
 
 Empty T9N fields fall back to the base field, not to an empty string. If `FaqItemT9N.question` is `""`, the response uses `FaqItem.question` instead.
 
+`content_updated_at` follows the text: the T9N row's date when the translation supplies every field, the later of
+the T9N and base dates when an empty T9N field falls back to the base text, the base item's date otherwise.
+
 Groups follow the same chain for `name`. Image and `url_key` are not translatable — they come from the base `FaqItem` regardless of language.
+
+## Content date
+
+`modified_at` (from `BaseModel`) moves on every save: a reorder, an activation, or an import that writes the same
+text again. It cannot tell a reader when an answer was last revised, so `FaqItem` and `FaqItemT9N` carry
+`content_updated_at` as well.
+
+- `save()` compares `question`, `answer` and `short_answer` with the values loaded from the database and sets
+  `content_updated_at` only when one of them differs. A `save(update_fields=...)` that changes text adds the field.
+- A new row gets the creation time. Migration `0003` fills existing rows from `modified_at`.
+- `QuerySet.update()` and `bulk_update()` skip `save()` and leave the date as it is.
+- The public API returns it as `content_updated_at` (see [T9N Resolution](#t9n-resolution)); the admin API returns
+  it on the item and on each translation. Storefronts use it for a visible "updated" date, `dateModified` and the
+  sitemap `lastmod`.
