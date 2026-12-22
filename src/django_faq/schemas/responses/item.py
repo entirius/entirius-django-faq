@@ -2,6 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -17,6 +19,11 @@ class FaqItemT9NResponse(BaseModel):
     question: str = Field(description="Translated question", examples=["How do I return?"])
     answer: str = Field(description="Translated answer (HTML)", examples=["<p>Return within 30 days.</p>"])
     short_answer: str = Field(default="", description="Translated short answer", examples=["Return within 30 days"])
+    content_updated_at: datetime | None = Field(
+        None,
+        description="When the translated question, answer or short answer last changed",
+        examples=["2026-12-21T09:30:00Z"],
+    )
 
 
 class FaqAssociationResponse(BaseModel):
@@ -40,6 +47,11 @@ class FaqItemResponse(BaseModel):
     position: int = Field(description="Global sort order", examples=[0])
     position_in_group: int = Field(description="Position within group", examples=[0])
     is_active: bool = Field(description="Whether item is active", examples=[True])
+    content_updated_at: datetime | None = Field(
+        None,
+        description="When the base question, answer or short answer last changed",
+        examples=["2026-12-21T09:30:00Z"],
+    )
     translations: list[FaqItemT9NResponse] = Field(default_factory=list, description="Translations")
     associations: list[FaqAssociationResponse] = Field(default_factory=list, description="Entity associations")
 
@@ -71,6 +83,12 @@ class PublicFaqItemResponse(BaseModel):
     question: str = Field(description="Resolved question", examples=["How do I return an item?"])
     answer: str = Field(description="Resolved full answer (HTML)", examples=["<p>Return within 30 days.</p>"])
     short_answer: str = Field(default="", description="Resolved short answer", examples=["Return within 30 days"])
+    content_updated_at: datetime | None = Field(
+        None,
+        description="When the returned text last changed (question, answer or short answer). Reorders, "
+        "activation and rewrites of the same text do not move it. Use it for dateModified and sitemap lastmod.",
+        examples=["2026-12-21T09:30:00Z"],
+    )
     image_url: str | None = Field(None, description="Image URL", examples=["/media/faq/returns.jpg"])
     group_idx: str | None = Field(None, description="Group identifier", examples=["shipping"])
     group_name: str | None = Field(None, description="Group name (resolved)", examples=["Shipping & Delivery"])

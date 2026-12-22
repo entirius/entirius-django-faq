@@ -79,6 +79,20 @@ class TestPublicItemAPI:
         assert resp.status_code == 200
         assert resp.data["alternates"] == {"en": "how-to-return", "pl": "jak-zwrocic"}
 
+    def test_default_language_fallback_returns_a_slug_that_answers(
+        self, api_client, faq_channel, faq_item, language_en
+    ):
+        """Text comes from the default-language row, the slug does not: that row's slug is 404 in other languages."""
+        FaqItemT9N.objects.create(
+            item=faq_item, language=language_en, url_key="en-slug", question="Q EN", answer="A EN"
+        )
+        base = f"/api/faq/v2/{faq_channel.idx}/items/"
+        listed = api_client.get(base, {"language": "pl"}).json()["results"][0]
+        assert (listed["url_key"], listed["question"]) == (faq_item.url_key, "Q EN")
+        resp = api_client.get(f"{base}{listed['url_key']}/", {"language": "pl"})
+        assert resp.status_code == 200
+        assert resp.json()["url_key"] == faq_item.url_key
+
     def test_alternates_skips_empty_t9n_url_key(self, api_client, faq_channel, faq_item, language_pl):
         """T9N with empty url_key does not appear in alternates."""
         FaqItemT9N.objects.create(item=faq_item, language=language_pl, question="Q PL", answer="A PL", url_key="")

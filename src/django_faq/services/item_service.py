@@ -4,9 +4,13 @@
 
 """FAQ item management — CRUD, T9N resolution, channel scoping."""
 
+from collections.abc import Iterable
+from datetime import datetime
+
 from django.db.models import Prefetch, Q, QuerySet
 
 from django_faq.models import FaqAssociation, FaqChannel, FaqGroup, FaqItem, FaqItemT9N
+from django_faq.models.content_dated import CONTENT_FIELDS
 from django_faq.schemas.responses.item import FaqAssociationResponse, FaqItemResponse, FaqItemT9NResponse
 
 _ITEM_PREFETCH = Prefetch("translations", queryset=FaqItemT9N.objects.select_related("language"))
@@ -208,6 +212,7 @@ def serialize_item(item) -> dict:
             question=t.question,
             answer=t.answer,
             short_answer=t.short_answer,
+            content_updated_at=t.content_updated_at,
         ).model_dump()
         for t in item.translations.all()
     ]
@@ -228,6 +233,7 @@ def serialize_item(item) -> dict:
         position=item.position,
         position_in_group=item.position_in_group,
         is_active=item.is_active,
+        content_updated_at=item.content_updated_at,
         translations=translations,
         associations=associations,
     ).model_dump()
@@ -237,37 +243,48 @@ def serialize_item(item) -> dict:
 
 
 def resolve_translation(item: FaqItem, channel: FaqChannel | None = None, language_iso2: str | None = None) -> dict:
-    """Resolve translated fields using 3-level fallback. Reads from prefetch cache."""
-    base = {
-        "url_key": item.url_key,
-        "question": item.question,
-        "answer": item.answer,
-        "short_answer": item.short_answer,
-    }
-    if not language_iso2:
-        return base
+    """Resolve what a visitor gets for ``item`` in one language: ``url_key``, texts and ``content_updated_at``.
 
-    t9ns = {t.language.iso2.lower(): t for t in item.translations.all()}
-    t9n = t9ns.get(language_iso2.lower())
-    if t9n:
-        return _t9n_to_dict(t9n, base)
+    The single owner of these values: the public API and the sitemap both read them here, so a page's visible date
+    and its sitemap ``lastmod`` agree.
 
-    if channel and channel.default_language:
-        t9n = t9ns.get(channel.default_language.iso2.lower())
-        if t9n:
-            return _t9n_to_dict(t9n, base)
+    - Text source: the requested language's row, else the channel default language's row, else the base item.
+      An empty field of the source falls back to the base item's. Without ``language_iso2``: the base item.
+    - ``url_key``: the requested language's own slug, else the base one. Never another language's slug: the item
+      does not answer under it.
+    - ``content_updated_at``: see :func:`_resolve_content_date`.
 
-    return base
+    Reads ``item.translations`` only; with translations and their languages prefetched it runs no queries.
+    """
+    requested = None
+    source = item
+    if language_iso2:
+        rows = {row.language.iso2.lower(): row for row in item.translations.all()}
+        requested = rows.get(language_iso2.lower())
+        source = requested or _default_language_row(rows.values(), channel) or item
 
-
-def _t9n_to_dict(t9n: FaqItemT9N, base: dict) -> dict:
-    """Merge T9N fields with base, falling back to base for empty values."""
     return {
-        "url_key": t9n.url_key or base["url_key"],
-        "question": t9n.question or base["question"],
-        "answer": t9n.answer or base["answer"],
-        "short_answer": t9n.short_answer or base["short_answer"],
+        "url_key": (requested.url_key if requested else "") or item.url_key,
+        **{name: getattr(source, name) or getattr(item, name) for name in CONTENT_FIELDS},
+        "content_updated_at": _resolve_content_date(source, item),
     }
+
+
+def _default_language_row(rows: Iterable[FaqItemT9N], channel: FaqChannel | None) -> FaqItemT9N | None:
+    if channel is None:
+        return None
+    return next((row for row in rows if row.language_id == channel.default_language_id), None)
+
+
+def _resolve_content_date(source: FaqItem | FaqItemT9N, item: FaqItem) -> datetime:
+    """The source's date, or the later of it and the base item's when base text filled an empty source field.
+
+    A field empty on both sides shows no base text, so the base date does not count for it.
+    """
+    base_text_used = any(getattr(item, name) and not getattr(source, name) for name in CONTENT_FIELDS)
+    if base_text_used:
+        return max(source.content_updated_at, item.content_updated_at)
+    return source.content_updated_at
 
 
 # --- Item T9N CRUD ---

@@ -5,8 +5,10 @@
 from django.db import models
 from django_utils.models.base_model import BaseModel
 
+from django_faq.models.content_dated import ContentDatedModel
 
-class FaqItem(BaseModel):
+
+class FaqItem(ContentDatedModel, BaseModel):
     """Single Q&A pair with optional image, url_key, and group membership."""
 
     group = models.ForeignKey(
