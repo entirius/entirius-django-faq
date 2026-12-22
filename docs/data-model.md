@@ -127,10 +127,16 @@ The public API resolves translations before returning a response. The fallback c
 
 Empty T9N fields fall back to the base field, not to an empty string. If `FaqItemT9N.question` is `""`, the response uses `FaqItem.question` instead.
 
-`content_updated_at` follows the text: the T9N row's date when the translation supplies every field, the later of
-the T9N and base dates when an empty T9N field falls back to the base text, the base item's date otherwise.
+`url_key` does not follow the chain: it is the requested language's own `url_key`, else the base item's. The slug of
+the default-language row is never returned for another language, because the item does not answer under it there.
 
-Groups follow the same chain for `name`. Image and `url_key` are not translatable — they come from the base `FaqItem` regardless of language.
+`content_updated_at` follows the text: the date of the row the text came from (requested language, default language or
+base item). When a non-empty base field filled an empty T9N field, it is the later of the T9N and base dates.
+
+`item_service.resolve_translation()` owns all of this. The public API and django-sitemap both call it, so a page's
+date and its sitemap `lastmod` are the same value.
+
+Groups follow the same chain for `name`. Image is not translatable — it comes from the base `FaqItem` regardless of language.
 
 ## Content date
 
@@ -138,10 +144,16 @@ Groups follow the same chain for `name`. Image and `url_key` are not translatabl
 text again. It cannot tell a reader when an answer was last revised, so `FaqItem` and `FaqItemT9N` carry
 `content_updated_at` as well.
 
-- `save()` compares `question`, `answer` and `short_answer` with the values loaded from the database and sets
-  `content_updated_at` only when one of them differs. A `save(update_fields=...)` that changes text adds the field.
+- `save()` compares the `question`, `answer` and `short_answer` it is about to write with the stored row and sets
+  `content_updated_at` only when one of them differs in more than whitespace (CRLF against LF is no change, a change
+  of HTML markup is). A `save(update_fields=...)` that changes text adds the field. Otherwise the stored date stays,
+  whatever the instance carries. The comparison costs one query per save.
 - A new row gets the creation time. Migration `0003` fills existing rows from `modified_at`.
-- `QuerySet.update()` and `bulk_update()` skip `save()` and leave the date as it is.
+- `QuerySet.update()`, `bulk_update()` and `loaddata` skip `save()`. Code that writes text through them sets
+  `content_updated_at` itself; `QuerySet.update()` is also the way to set a date by hand.
+- `image` does not count: a new picture keeps the date.
+- Deleting a translation can move the returned date back: the page then shows the default-language or base text with
+  that text's own, possibly older, date.
 - The public API returns it as `content_updated_at` (see [T9N Resolution](#t9n-resolution)); the admin API returns
   it on the item and on each translation. Storefronts use it for a visible "updated" date, `dateModified` and the
   sitemap `lastmod`.

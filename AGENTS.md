@@ -52,4 +52,8 @@ Layer rule: `API → Services → Models → DB`. No ORM in views.
   is absent or installed but not in `INSTALLED_APPS`.
 - `channel_service.sync_channels_from_pim()` is a no-op (returns 0) when `django_pim` is not installed or not
   enabled.
-- T9N resolution falls back: requested language → channel default language → base item fields.
+- T9N resolution falls back: requested language → channel default language → base item fields. `url_key` does not:
+  requested language's own → base. `item_service.resolve_translation()` owns texts, `url_key` and
+  `content_updated_at`; django-sitemap calls it too, so never resolve them elsewhere.
+- `content_updated_at` is set in `save()` (`models/content_dated.py`). Text written with `QuerySet.update` or
+  `bulk_update` must set it itself.

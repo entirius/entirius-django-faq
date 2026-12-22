@@ -24,12 +24,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="faqitem",
             name="content_updated_at",
-            field=models.DateTimeField(default=django.utils.timezone.now, help_text=HELP_TEXT),
+            field=models.DateTimeField(default=django.utils.timezone.now, editable=False, help_text=HELP_TEXT),
         ),
         migrations.AddField(
             model_name="faqitemt9n",
             name="content_updated_at",
-            field=models.DateTimeField(default=django.utils.timezone.now, help_text=HELP_TEXT),
+            field=models.DateTimeField(default=django.utils.timezone.now, editable=False, help_text=HELP_TEXT),
         ),
         migrations.RunPython(backfill_from_modified_at, migrations.RunPython.noop),
     ]
