@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `content_updated_at` on `FaqItem` and `FaqItemT9N`: when the question, answer or short answer last changed.
+  It moves only when the text differs from the stored one in more than whitespace, so a reorder, an activation or a
+  rewrite of the same text keeps it. `QuerySet.update()`, `bulk_update()` and `loaddata` bypass it; `image` does not
+  count. Migration `0003` fills existing rows from `modified_at`.
+- The public item response returns `content_updated_at` for the text it resolved: the date of the requested
+  translation, the default-language translation or the base item, or the later of the translation and base dates when
+  base text fills an empty translated field. Deleting a translation can move it back. The admin item and translation
+  responses return it too.
+- `item_service.resolve_translation()` is the one source of a page's texts, `url_key` and date; django-sitemap reads
+  `lastmod` from it.
+
+### Fixed
+
+- Public API: an item without a translation in the requested language returned the `url_key` of the channel's
+  default-language translation, and fetching that slug in the requested language gave 404. It now returns the base
+  `url_key`, also in `prev` and `next`.
+
 ## 2.1.2 — 2026-11-29
 
 ### Changed

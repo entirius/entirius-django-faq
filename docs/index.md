@@ -59,6 +59,7 @@ GET /api/faq/v2/{channel_idx}/items/{url_key}/?language=en
 ```
 
 Responses use resolved translations — not raw T9N dicts. Inactive groups and items are excluded.
+Each item carries `content_updated_at`: when the returned text last changed (see the data model, Content date).
 
 ## Pages
 

@@ -5,8 +5,10 @@
 from django.db import models
 from django_utils.models.base_model import BaseModel
 
+from django_faq.models.content_dated import ContentDatedModel
 
-class FaqItemT9N(BaseModel):
+
+class FaqItemT9N(ContentDatedModel, BaseModel):
     """Translation row for FaqItem — one per language.
 
     Optional ``url_key`` overrides the base FaqItem.url_key for SEO when set.
